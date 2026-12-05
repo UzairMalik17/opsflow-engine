@@ -6,7 +6,7 @@ import httpx
 from app.utils.repo_parser import normalize_repo_full_name
 
 
-async def fetch_github_issues(
+async def github_issues(
     repo_input: str,
     state: Literal["open", "closed", "all"] = "open",
     limit: int = 20,
@@ -48,3 +48,44 @@ async def fetch_github_issues(
         }
         for issue in issues_only[:bounded_limit]
     ]
+
+
+async def add_issue_labels(
+    repo_input: str,
+    issue_number: int,
+    labels: list[str],
+) -> dict:
+    repo_full_name = normalize_repo_full_name(repo_input)
+    owner, repo = repo_full_name.split("/", 1)
+
+    if issue_number < 1:
+        raise ValueError("issue_number must be a positive integer.")
+
+    cleaned_labels = [label.strip() for label in labels if label and label.strip()]
+    if not cleaned_labels:
+        raise ValueError("At least one non-empty label is required.")
+
+    token = os.getenv("GITHUB_TOKEN")
+    if not token:
+        raise RuntimeError("GITHUB_TOKEN is required to add labels to GitHub issues.")
+
+    url = f"https://api.github.com/repos/{owner}/{repo}/issues/{issue_number}/labels"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        response = await client.post(
+            url, headers=headers, json={"labels": cleaned_labels}
+        )
+        response.raise_for_status()
+        updated_labels = response.json()
+
+    return {
+        "repo": repo_full_name,
+        "issue_number": issue_number,
+        "added_labels": cleaned_labels,
+        "current_labels": [item["name"] for item in updated_labels],
+    }
