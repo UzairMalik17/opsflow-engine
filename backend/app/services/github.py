@@ -1,5 +1,6 @@
 import os
 from typing import Literal
+from urllib.parse import quote
 
 import httpx
 
@@ -88,4 +89,47 @@ async def add_issue_labels(
         "issue_number": issue_number,
         "added_labels": cleaned_labels,
         "current_labels": [item["name"] for item in updated_labels],
+    }
+
+
+async def remove_issue_label(
+    repo_input: str,
+    issue_number: int,
+    label: str,
+    github_token: str | None = None,
+) -> dict:
+    repo_full_name = normalize_repo_full_name(repo_input)
+    owner, repo = repo_full_name.split("/", 1)
+
+    if issue_number < 1:
+        raise ValueError("issue_number must be a positive integer.")
+
+    cleaned_label = label.strip()
+    if not cleaned_label:
+        raise ValueError("Label name cannot be empty.")
+
+    token = github_token or os.getenv("GITHUB_TOKEN")
+    if not token:
+        raise RuntimeError(
+            "GITHUB_TOKEN is required to remove labels from GitHub issues."
+        )
+
+    encoded_label = quote(cleaned_label, safe="")
+    url = f"https://api.github.com/repos/{owner}/{repo}/issues/{issue_number}/labels/{encoded_label}"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        response = await client.delete(url, headers=headers)
+        response.raise_for_status()
+        remaining_labels = response.json()
+
+    return {
+        "repo": repo_full_name,
+        "issue_number": issue_number,
+        "removed_label": cleaned_label,
+        "remaining_labels": [item["name"] for item in remaining_labels],
     }
