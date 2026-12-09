@@ -11,9 +11,10 @@ mcp = FastMCP("OpsFlow GitHub Issues")
 async def fetch_issues(
     repo: str,
     state: Literal["open", "closed", "all"] = "open",
+    labels: list[str] | None = None,
     limit: int = 20,
 ) -> list[dict]:
-    return await github_issues(repo_input=repo, state=state, limit=limit)
+    return await github_issues(repo_input=repo, state=state, labels=labels, limit=limit)
 
 
 @mcp.tool()

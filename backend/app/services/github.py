@@ -10,6 +10,7 @@ from app.utils.repo_parser import normalize_repo_full_name
 async def github_issues(
     repo_input: str,
     state: Literal["open", "closed", "all"] = "open",
+    labels: list[str] | None = None,
     limit: int = 20,
 ) -> list[dict]:
     repo_full_name = normalize_repo_full_name(repo_input)
@@ -30,6 +31,11 @@ async def github_issues(
         "state": state,
         "per_page": bounded_limit,
     }
+
+    if labels:
+        cleaned_labels = [label.strip() for label in labels if label and label.strip()]
+        if cleaned_labels:
+            params["labels"] = ",".join(cleaned_labels)
 
     async with httpx.AsyncClient(timeout=15.0) as client:
         response = await client.get(url, headers=headers, params=params)
