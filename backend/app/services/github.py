@@ -1,9 +1,11 @@
+import asyncio
 import os
 from typing import Literal
 from urllib.parse import quote
 
 import httpx
 
+from app.utils.issue_formatter import format_issue_details
 from app.utils.repo_parser import normalize_repo_full_name
 
 
@@ -139,3 +141,47 @@ async def remove_issue_label(
         "removed_label": cleaned_label,
         "remaining_labels": [item["name"] for item in remaining_labels],
     }
+
+
+async def get_issue_details(
+    repo_input: str,
+    issue_number: int,
+    comment_limit: int = 20,
+) -> dict:
+    if issue_number < 1:
+        raise ValueError("issue_number must be a positive integer.")
+
+    repo_full_name = normalize_repo_full_name(repo_input)
+    owner, repo = repo_full_name.split("/", 1)
+    bounded_comments = min(max(comment_limit, 1), 100)
+
+    issue_url = f"https://api.github.com/repos/{owner}/{repo}/issues/{issue_number}"
+    comments_url = f"{issue_url}/comments"
+
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    token = os.getenv("GITHUB_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        issue_resp, comments_resp = await asyncio.gather(
+            client.get(issue_url, headers=headers),
+            client.get(
+                comments_url,
+                headers=headers,
+                params={"per_page": bounded_comments},
+            ),
+        )
+        issue_resp.raise_for_status()
+        comments_resp.raise_for_status()
+
+        issue = issue_resp.json()
+        raw_comments = comments_resp.json()
+
+    if "pull_request" in issue:
+        raise ValueError(f"#{issue_number} is a pull request, not an issue.")
+
+    return format_issue_details(issue, raw_comments)

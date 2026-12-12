@@ -2,7 +2,12 @@ from typing import Literal
 
 from fastmcp import FastMCP
 
-from app.services.github import add_issue_labels, github_issues, remove_issue_label
+from app.services.github import (
+    add_issue_labels,
+    get_issue_details,
+    github_issues,
+    remove_issue_label,
+)
 
 mcp = FastMCP("OpsFlow GitHub Issues")
 
@@ -38,6 +43,19 @@ async def remove_github_issue_label(
         repo_input=repo_input,
         issue_number=issue_number,
         label=label,
+    )
+
+
+@mcp.tool(annotations={"readOnlyHint": True})
+async def get_github_issue_details(
+    repo: str,
+    issue_number: int,
+    comment_limit: int = 20,
+) -> dict:
+    return await get_issue_details(
+        repo_input=repo,
+        issue_number=issue_number,
+        comment_limit=comment_limit,
     )
 
 
