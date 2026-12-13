@@ -37,3 +37,13 @@ def format_issue_details(
             for comment in raw_comments
         ],
     }
+
+
+def format_issue_comment(comment: dict) -> dict:
+    return {
+        "id": comment["id"],
+        "author": comment["user"]["login"] if comment.get("user") else None,
+        "body": comment.get("body") or "",
+        "url": comment["html_url"],
+        "created_at": comment.get("created_at"),
+    }

@@ -3,6 +3,7 @@ from typing import Literal
 from fastmcp import FastMCP
 
 from app.services.github import (
+    add_issue_comment,
     add_issue_labels,
     get_issue_details,
     github_issues,
@@ -56,6 +57,19 @@ async def get_github_issue_details(
         repo_input=repo,
         issue_number=issue_number,
         comment_limit=comment_limit,
+    )
+
+
+@mcp.tool(annotations={"readOnlyHint": False})
+async def add_github_issue_comment(
+    repo: str,
+    issue_number: int,
+    body: str,
+) -> dict:
+    return await add_issue_comment(
+        repo_input=repo,
+        issue_number=issue_number,
+        body=body,
     )
 
 
