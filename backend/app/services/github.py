@@ -1,16 +1,16 @@
 import asyncio
-import os
 from typing import Literal
 from urllib.parse import quote
 
 import httpx
 
-from app.utils.issue_formatter import format_issue_details
-from app.utils.repo_parser import format_issue_comment, normalize_repo_full_name
+from app.utils.issue_formatter import format_issue_comment, format_issue_details
+from app.utils.repo_parser import normalize_repo_full_name
 
 
 async def github_issues(
     repo_input: str,
+    token: str,
     state: Literal["open", "closed", "all"] = "open",
     labels: list[str] | None = None,
     limit: int = 20,
@@ -24,10 +24,8 @@ async def github_issues(
     headers = {
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
+        "Authorization": f"Bearer {token}",
     }
-    token = os.getenv("GITHUB_TOKEN")
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
 
     params = {
         "state": state,
@@ -63,6 +61,7 @@ async def add_issue_labels(
     repo_input: str,
     issue_number: int,
     labels: list[str],
+    token: str,
 ) -> dict:
     repo_full_name = normalize_repo_full_name(repo_input)
     owner, repo = repo_full_name.split("/", 1)
@@ -73,10 +72,6 @@ async def add_issue_labels(
     cleaned_labels = [label.strip() for label in labels if label and label.strip()]
     if not cleaned_labels:
         raise ValueError("At least one non-empty label is required.")
-
-    token = os.getenv("GITHUB_TOKEN")
-    if not token:
-        raise RuntimeError("GITHUB_TOKEN is required to add labels to GitHub issues.")
 
     url = f"https://api.github.com/repos/{owner}/{repo}/issues/{issue_number}/labels"
     headers = {
@@ -104,7 +99,7 @@ async def remove_issue_label(
     repo_input: str,
     issue_number: int,
     label: str,
-    github_token: str | None = None,
+    token: str,
 ) -> dict:
     repo_full_name = normalize_repo_full_name(repo_input)
     owner, repo = repo_full_name.split("/", 1)
@@ -115,12 +110,6 @@ async def remove_issue_label(
     cleaned_label = label.strip()
     if not cleaned_label:
         raise ValueError("Label name cannot be empty.")
-
-    token = github_token or os.getenv("GITHUB_TOKEN")
-    if not token:
-        raise RuntimeError(
-            "GITHUB_TOKEN is required to remove labels from GitHub issues."
-        )
 
     encoded_label = quote(cleaned_label, safe="")
     url = f"https://api.github.com/repos/{owner}/{repo}/issues/{issue_number}/labels/{encoded_label}"
@@ -146,6 +135,7 @@ async def remove_issue_label(
 async def get_issue_details(
     repo_input: str,
     issue_number: int,
+    token: str,
     comment_limit: int = 20,
 ) -> dict:
     if issue_number < 1:
@@ -161,10 +151,8 @@ async def get_issue_details(
     headers = {
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
+        "Authorization": f"Bearer {token}",
     }
-    token = os.getenv("GITHUB_TOKEN")
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
 
     async with httpx.AsyncClient(timeout=15.0) as client:
         issue_resp, comments_resp = await asyncio.gather(
@@ -191,6 +179,7 @@ async def add_issue_comment(
     repo_input: str,
     issue_number: int,
     body: str,
+    token: str,
 ) -> dict:
     """Post a new comment on a GitHub issue."""
     if issue_number < 1:
@@ -199,10 +188,6 @@ async def add_issue_comment(
     cleaned_body = body.strip()
     if not cleaned_body:
         raise ValueError("Comment body cannot be empty.")
-
-    token = os.getenv("GITHUB_TOKEN")
-    if not token:
-        raise ValueError("GITHUB_TOKEN is required to post comments on GitHub.")
 
     repo_full_name = normalize_repo_full_name(repo_input)
     owner, repo = repo_full_name.split("/", 1)

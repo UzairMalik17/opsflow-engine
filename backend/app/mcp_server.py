@@ -9,8 +9,9 @@ from app.services.github import (
     github_issues,
     remove_issue_label,
 )
+from app.utils.github_auth import get_github_token
 
-mcp = FastMCP("OpsFlow GitHub Issues")
+mcp = FastMCP("OpsFlow")
 
 
 @mcp.tool(annotations={"readOnlyHint": True})
@@ -20,7 +21,10 @@ async def fetch_issues(
     labels: list[str] | None = None,
     limit: int = 20,
 ) -> list[dict]:
-    return await github_issues(repo_input=repo, state=state, labels=labels, limit=limit)
+    token = get_github_token()
+    return await github_issues(
+        repo_input=repo, state=state, labels=labels, limit=limit, token=token
+    )
 
 
 @mcp.tool()
@@ -29,8 +33,9 @@ async def add_github_issues_labels(
     issue_number: int,
     labels: list[str],
 ) -> dict:
+    token = get_github_token()
     return await add_issue_labels(
-        repo_input=repo_input, issue_number=issue_number, labels=labels
+        repo_input=repo_input, issue_number=issue_number, labels=labels, token=token
     )
 
 
@@ -40,10 +45,12 @@ async def remove_github_issue_label(
     issue_number: int,
     label: str,
 ) -> dict:
+    token = get_github_token()
     return await remove_issue_label(
         repo_input=repo_input,
         issue_number=issue_number,
         label=label,
+        token=token,
     )
 
 
@@ -53,10 +60,12 @@ async def get_github_issue_details(
     issue_number: int,
     comment_limit: int = 20,
 ) -> dict:
+    token = get_github_token()
     return await get_issue_details(
         repo_input=repo,
         issue_number=issue_number,
         comment_limit=comment_limit,
+        token=token,
     )
 
 
@@ -66,10 +75,12 @@ async def add_github_issue_comment(
     issue_number: int,
     body: str,
 ) -> dict:
+    token = get_github_token()
     return await add_issue_comment(
         repo_input=repo,
         issue_number=issue_number,
         body=body,
+        token=token,
     )
 
 
