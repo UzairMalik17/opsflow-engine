@@ -5,6 +5,7 @@ from fastmcp import FastMCP
 from app.services.github import (
     add_issue_comment,
     add_issue_labels,
+    create_issue,
     get_issue_details,
     github_issues,
     remove_issue_label,
@@ -80,6 +81,25 @@ async def add_github_issue_comment(
         repo_input=repo,
         issue_number=issue_number,
         body=body,
+        token=token,
+    )
+
+
+@mcp.tool(annotations={"readOnlyHint": False})
+async def create_github_issue(
+    repo: str,
+    title: str,
+    body: str | None = None,
+    labels: list[str] | None = None,
+    assignees: list[str] | None = None,
+) -> dict:
+    token = get_github_token()
+    return await create_issue(
+        repo_input=repo,
+        title=title,
+        body=body,
+        labels=labels,
+        assignees=assignees,
         token=token,
     )
 

@@ -209,3 +209,48 @@ async def add_issue_comment(
         created_comment = response.json()
 
     return format_issue_comment(created_comment)
+
+
+async def create_issue(
+    repo_input: str,
+    title: str,
+    token: str,
+    body: str | None = None,
+    labels: list[str] | None = None,
+    assignees: list[str] | None = None,
+) -> dict:
+    clean_title = title.strip()
+    if not clean_title:
+        raise ValueError("title must not be empty.")
+
+    repo_full_name = normalize_repo_full_name(repo_input)
+    owner, repo = repo_full_name.split("/", 1)
+
+    url = f"https://api.github.com/repos/{owner}/{repo}/issues"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Authorization": f"Bearer {token}",
+    }
+
+    payload: dict[str, object] = {"title": clean_title}
+    if body is not None:
+        payload["body"] = body
+    if labels:
+        payload["labels"] = labels
+    if assignees:
+        payload["assignees"] = assignees
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        response = await client.post(url, headers=headers, json=payload)
+        response.raise_for_status()
+        created_issue = response.json()
+
+    return {
+        "number": created_issue["number"],
+        "title": created_issue["title"],
+        "state": created_issue["state"],
+        "url": created_issue["html_url"],
+        "labels": [label["name"] for label in created_issue.get("labels", [])],
+        "assignees": [user["login"] for user in created_issue.get("assignees", [])],
+    }
