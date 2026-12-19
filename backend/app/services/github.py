@@ -1,4 +1,5 @@
 import asyncio
+import re
 from typing import Literal
 from urllib.parse import quote
 
@@ -253,4 +254,53 @@ async def create_issue(
         "url": created_issue["html_url"],
         "labels": [label["name"] for label in created_issue.get("labels", [])],
         "assignees": [user["login"] for user in created_issue.get("assignees", [])],
+    }
+
+
+_HEX_COLOR_RE = re.compile(r"^[0-9a-fA-F]{6}$")
+
+
+async def create_label(
+    repo_input: str,
+    name: str,
+    color: str,
+    token: str,
+    description: str | None = None,
+) -> dict:
+    clean_name = name.strip()
+    if not clean_name:
+        raise ValueError("name must not be empty.")
+
+    clean_color = color.strip().lstrip("#")
+    if not _HEX_COLOR_RE.match(clean_color):
+        raise ValueError(
+            "color must be a 6-character hex code (e.g. 'd73a4a' or '#d73a4a')."
+        )
+
+    repo_full_name = normalize_repo_full_name(repo_input)
+    owner, repo = repo_full_name.split("/", 1)
+
+    url = f"https://api.github.com/repos/{owner}/{repo}/labels"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Authorization": f"Bearer {token}",
+    }
+
+    payload: dict[str, object] = {
+        "name": clean_name,
+        "color": clean_color.lower(),
+    }
+    if description is not None:
+        payload["description"] = description
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        response = await client.post(url, headers=headers, json=payload)
+        response.raise_for_status()
+        created = response.json()
+
+    return {
+        "name": created["name"],
+        "color": created["color"],
+        "description": created.get("description"),
     }

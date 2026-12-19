@@ -6,6 +6,7 @@ from app.services.github import (
     add_issue_comment,
     add_issue_labels,
     create_issue,
+    create_label,
     get_issue_details,
     github_issues,
     remove_issue_label,
@@ -100,6 +101,23 @@ async def create_github_issue(
         body=body,
         labels=labels,
         assignees=assignees,
+        token=token,
+    )
+
+
+@mcp.tool(annotations={"readOnlyHint": False})
+async def create_github_label(
+    repo: str,
+    name: str,
+    color: str,
+    description: str | None = None,
+) -> dict:
+    token = get_github_token()
+    return await create_label(
+        repo_input=repo,
+        name=name,
+        color=color,
+        description=description,
         token=token,
     )
 
