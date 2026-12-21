@@ -304,3 +304,45 @@ async def create_label(
         "color": created["color"],
         "description": created.get("description"),
     }
+
+
+async def list_repo_labels(
+    repo_input: str,
+    token: str,
+    limit: int = 100,
+) -> dict:
+    repo_full_name = normalize_repo_full_name(repo_input)
+    owner, repo = repo_full_name.split("/", 1)
+    bounded_limit = min(max(limit, 1), 100)
+
+    url = f"https://api.github.com/repos/{owner}/{repo}/labels"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Authorization": f"Bearer {token}",
+    }
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        response = await client.get(
+            url,
+            headers=headers,
+            params={"per_page": bounded_limit},
+        )
+        response.raise_for_status()
+        raw_labels = response.json()
+
+    labels = [
+        {
+            "name": item["name"],
+            "color": item["color"],
+            "description": item.get("description"),
+        }
+        for item in raw_labels
+    ]
+
+    return {
+        "repo": repo_full_name,
+        "count": len(labels),
+        "truncated": len(labels) == bounded_limit,
+        "labels": labels,
+    }

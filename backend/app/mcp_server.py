@@ -9,6 +9,7 @@ from app.services.github import (
     create_label,
     get_issue_details,
     github_issues,
+    list_repo_labels,
     remove_issue_label,
 )
 from app.utils.github_auth import get_github_token
@@ -119,6 +120,19 @@ async def create_github_label(
         color=color,
         description=description,
         token=token,
+    )
+
+
+@mcp.tool(annotations={"readOnlyHint": True})
+async def list_github_labels(
+    repo: str,
+    limit: int = 100,
+) -> dict:
+    token = get_github_token()
+    return await list_repo_labels(
+        repo_input=repo,
+        token=token,
+        limit=limit,
     )
 
 
